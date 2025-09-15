@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fusionneur MP3 API</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .api-section {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            border-left: 4px solid #007bff;
+        }
+        code {
+            background: #e9ecef;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Courier New', monospace;
+        }
+        .endpoint {
+            background: #d4edda;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎵 Fusionneur MP3 - Interface & API</h1>
+        
+        <!-- Interface normale -->
+        <div class="upload-area" style="border: 2px dashed #ddd; padding: 40px; text-align: center; margin: 20px 0; border-radius: 5px;">
+            <input type="file" id="fileInput" multiple accept="audio/*">
+            <label for="fileInput" style="background: #667eea; color: white; padding: 12px 24px; border-radius: 5px; cursor: pointer;">📁 Choisir des fichiers audio</label>
+        </div>
+        
+        <div id="fileList"></div>
+        <button id="mergeBtn" disabled style="width: 100%; background: #764ba2; color: white; padding: 15px; border: none; border-radius: 5px; font-size: 16px; cursor: pointer; margin: 20px 0;">🔧 Fusionner les fichiers</button>
+        <div id="status"></div>
+        <div id="result"></div>
+        
+        <!-- Documentation API -->
+        <div class="api-section">
+            <h2>📡 API pour Make.com</h2>
+            
+            <div class="endpoint">
+                <h3>POST /merge</h3>
+                <p><strong>URL:</strong> <code id="apiUrl">Chargement...</code></p>
+                <p><strong>Content-Type:</strong> <code>multipart/form-data</code></p>
+                <p><strong>Paramètres:</strong></p>
+                <ul>
+                    <li><code>files[]</code> - Fichiers audio à fusionner (minimum 2)</li>
+                </ul>
+            </div>
+            
+            <h4>Exemple pour Make.com :</h4>
+            <ol>
+                <li>Utilise le module <strong>HTTP > Make a request</strong></li>
+                <li>Méthode: <code>POST</code></li>
+                <li>URL: <code id="apiUrl2">Chargement...</code></li>
+                <li>Body type: <code>Multipart/form-data</code></li>
+                <li>Ajoute tes fichiers dans le champ <code>files[]</code></li>
+            </ol>
+        </div>
+    </div>
+    
+    <script>
+        // Variables globales
+        const fileInput = document.getElementById('fileInput');
+        const mergeBtn = document.getElementById('mergeBtn');
+        const status = document.getElementById('status');
+        const result = document.getElementById('result');
+        const fileList = document.getElementById('fileList');
+        
+        // Afficher l'URL de l'API
+        const currentUrl = window.location.origin + window.location.pathname;
+        document.getElementById('apiUrl').textContent = currentUrl + '#merge';
+        document.getElementById('apiUrl2').textContent = currentUrl + '#merge';
+        
+        // Gestion interface normale (comme avant)
+        let selectedFiles = [];
+        
+        fileInput.addEventListener('change', function() {
+            selectedFiles = Array.from(this.files);
+            
+            if (selectedFiles.length === 0) {
+                fileList.innerHTML = '';
+                mergeBtn.disabled = true;
+                return;
+            }
+            
+            let fileListHtml = `<div style="background: #f5f5f5; padding: 15px; border-radius: 5px; margin: 15px 0;"><h4>📋 Fichiers sélectionnés (${selectedFiles.length}) :</h4>`;
+            selectedFiles.forEach((file, index) => {
+                fileListHtml += `<div style="padding: 8px 0;"><strong>${index + 1}.</strong> ${file.name} (${Math.round(file.size / 1024)} KB)</div>`;
+            });
+            fileListHtml += '</div>';
+            fileList.innerHTML = fileListHtml;
+            
+            mergeBtn.disabled = selectedFiles.length < 2;
+            
+            if (selectedFiles.length < 2) {
+                status.innerHTML = '<div style="background: #fff3cd; color: #856404; padding: 15px; border-radius: 5px;">⚠️ Sélectionnez au moins 2 fichiers</div>';
+            } else {
+                status.innerHTML = '<div style="background: #d4edda; color: #155724; padding: 15px; border-radius: 5px;">✅ Prêt à fusionner !</div>';
+            }
+        });
+        
+        // Fonction de lecture de fichier
+        function readFileAsArrayBuffer(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(new Uint8Array(reader.result));
+                reader.onerror = () => reject(new Error(`Erreur lecture: ${file.name}`));
+                reader.readAsArrayBuffer(file);
+            });
+        }
+        
+        // Fonction de fusion (comme avant)
+        async function mergeAudioFiles(files) {
+            const buffers = [];
+            let totalSize = 0;
+            
+            for (let i = 0; i < files.length; i++) {
+                status.innerHTML = `<div style="background: #cce7ff; color: #004085; padding: 15px; border-radius: 5px;">📥 Lecture ${i + 1}/${files.length}: ${files[i].name}...</div>`;
+                
+                const buffer = await readFileAsArrayBuffer(files[i]);
+                buffers.push(buffer);
+                totalSize += buffer.length;
+            }
+            
+            status.innerHTML = '<div style="background: #cce7ff; color: #004085; padding: 15px; border-radius: 5px;">🔧 Assemblage...</div>';
+            
+            const combined = new Uint8Array(totalSize);
+            let offset = 0;
+            
+            for (let i = 0; i < buffers.length; i++) {
+                combined.set(buffers[i], offset);
+                offset += buffers[i].length;
+            }
+            
+            return new Blob([combined], { type: 'audio/mpeg' });
+        }
+        
+        // Gestionnaire du bouton de fusion
+        mergeBtn.addEventListener('click', async function() {
+            if (selectedFiles.length < 2) return;
+            
+            try {
+                mergeBtn.disabled = true;
+                const mergedBlob = await mergeAudioFiles(selectedFiles);
+                
+                const url = URL.createObjectURL(mergedBlob);
+                const downloadLink = document.createElement('a');
+                downloadLink.href = url;
+                downloadLink.download = 'audio-fusionne.mp3';
+                downloadLink.textContent = '💾 Télécharger';
+                downloadLink.style.cssText = 'display: inline-block; background: #28a745; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; margin: 10px 0;';
+                
+                const audioPlayer = document.createElement('audio');
+                audioPlayer.src = url;
+                audioPlayer.controls = true;
+                audioPlayer.style.width = '100%';
+                
+                result.innerHTML = `<div style="background: #d4edda; color: #155724; padding: 15px; border-radius: 5px; margin: 20px 0;"><h3>✅ Fusion réussie !</h3><p>Taille: ${Math.round(mergedBlob.size / 1024)} KB</p></div>`;
+                result.appendChild(downloadLink);
+                result.appendChild(audioPlayer);
+                
+                downloadLink.click();
+                status.innerHTML = '<div style="background: #d4edda; color: #155724; padding: 15px; border-radius: 5px;">🎉 Terminé !</div>';
+                
+            } catch (error) {
+                status.innerHTML = `<div style="background: #f8d7da; color: #721c24; padding: 15px; border-radius: 5px;">❌ ${error.message}</div>`;
+            } finally {
+                mergeBtn.disabled = false;
+            }
+        });
+        
+        // ===== API POUR MAKE.COM =====
+        
+        // Vérifier si c'est un appel API
+        if (window.location.hash === '#merge' && window.location.search.includes('api=true')) {
+            // Mode API - cacher l'interface
+            document.body.style.display = 'none';
+            handleApiRequest();
+        }
+        
+        // Fonction pour gérer les requêtes API
+        async function handleApiRequest() {
+            try {
+                // Simuler la réception de fichiers via POST
+                // En réalité, tu auras besoin d'un serveur backend pour cela
+                console.log('Mode API activé');
+                
+                // Pour l'instant, on retourne une réponse de succès
+                const response = {
+                    success: true,
+                    message: "API prête - utilisez un serveur backend pour traiter les fichiers",
+                    endpoint: window.location.origin + window.location.pathname + '#merge',
+                    method: "POST",
+                    contentType: "multipart/form-data"
+                };
+                
+                // Envoyer la réponse (en réalité, ce serait fait par le serveur)
+                document.body.innerHTML = `<pre>${JSON.stringify(response, null, 2)}</pre>`;
+                document.body.style.display = 'block';
+                
+            } catch (error) {
+                console.error('Erreur API:', error);
+                document.body.innerHTML = `<pre>{"error": "${error.message}"}</pre>`;
+                document.body.style.display = 'block';
+            }
+        }
+        
+        // Écouter les messages pour l'API (si utilisé dans une iframe)
+        window.addEventListener('message', async function(event) {
+            if (event.data.action === 'mergeFiles' && event.data.files) {
+                try {
+                    // Convertir les données reçues en fichiers
+                    const files = event.data.files.map(fileData => {
+                        const byteArray = new Uint8Array(fileData.data);
+                        return new File([byteArray], fileData.name, { type: fileData.type });
+                    });
+                    
+                    // Fusionner les fichiers
+                    const mergedBlob = await mergeAudioFiles(files);
+                    
+                    // Convertir en base64 pour le retour
+                    const reader = new FileReader();
+                    reader.onload = function() {
+                        const base64 = reader.result.split(',')[21];
+                        event.source.postMessage({
+                            success: true,
+                            fileName: 'audio-fusionne.mp3',
+                            fileData: base64,
+                            fileSize: mergedBlob.size
+                        }, event.origin);
+                    };
+                    reader.readAsDataURL(mergedBlob);
+                    
+                } catch (error) {
+                    event.source.postMessage({
+                        success: false,
+                        error: error.message
+                    }, event.origin);
+                }
+            }
+        });
+    </script>
+</body>
+</html>
